@@ -42,7 +42,9 @@ export function useSwapExecute() {
       toToken: string;
       amount: string;
       slippage?: number;
-    }) => walletAPI.swapExecute(fromToken, toToken, amount, slippage),
+    }) => {
+      return walletAPI.swapExecute(fromToken, toToken, amount, slippage);
+    },
     onSuccess: async (data) => {
       console.log('✅ [useSwap] Swap successful, hash:', data.hash);
       

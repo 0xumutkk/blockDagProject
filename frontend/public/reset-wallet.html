@@ -163,31 +163,44 @@
         sessionStorage.clear();
         console.log('✅ sessionStorage cleared');
 
-        // Delete IndexedDB
+        // Delete IndexedDB and wait for completion
         return new Promise((resolve) => {
           const deleteReq = indexedDB.deleteDatabase('WalletDB');
           
           deleteReq.onsuccess = () => {
             console.log('✅ WalletDB deleted');
-            statusDiv.innerHTML = '<div class="status success">✅ Wallet reset successful! Redirecting...</div>';
+            // Wait a bit more to ensure delete is fully processed
             setTimeout(() => {
-              window.location.href = '/';
-            }, 1500);
-            resolve();
+              statusDiv.innerHTML = '<div class="status success">✅ Wallet reset successful! Redirecting...</div>';
+              setTimeout(() => {
+                window.location.href = '/';
+              }, 1500);
+              resolve();
+            }, 500);
           };
 
           deleteReq.onerror = () => {
             console.error('❌ Failed to delete WalletDB');
-            statusDiv.innerHTML = '<div class="status error">⚠️ IndexedDB delete failed, but clearing other data... Redirecting...</div>';
+            // Still redirect after a delay
             setTimeout(() => {
-              window.location.href = '/';
-            }, 2000);
-            resolve();
+              statusDiv.innerHTML = '<div class="status error">⚠️ IndexedDB delete failed, but clearing other data... Redirecting...</div>';
+              setTimeout(() => {
+                window.location.href = '/';
+              }, 2000);
+              resolve();
+            }, 500);
           };
 
           deleteReq.onblocked = () => {
             console.warn('⚠️ Delete blocked');
-            statusDiv.innerHTML = '<div class="status error">⚠️ Delete blocked. Please close other tabs and try again.</div>';
+            // Wait longer and then redirect anyway
+            setTimeout(() => {
+              statusDiv.innerHTML = '<div class="status error">⚠️ Delete blocked. Redirecting anyway...</div>';
+              setTimeout(() => {
+                window.location.href = '/';
+              }, 2000);
+              resolve();
+            }, 1000);
           };
         });
 

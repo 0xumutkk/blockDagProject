@@ -457,10 +457,16 @@ app.get('/api/wallet/transactions/:chain/:address', async (req, res) => {
 // POST /api/swap/quote - Get swap quote from Velora
 app.post('/api/swap/quote', async (req, res) => {
   try {
+    // #region agent log
+    fetch('http://127.0.0.1:7242/ingest/1f1b40aa-e1cc-43b9-a770-a02e331b2d08',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'server.js:458',message:'swap/quote endpoint called',data:{fromToken:req.body.fromToken,toToken:req.body.toToken,amount:req.body.amount,slippage:req.body.slippage,hasWallet:!!getWallet(req.sessionID).wdk},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'A,B,C,D'})}).catch(()=>{});
+    // #endregion
     const { fromToken, toToken, amount, slippage = 0.5 } = req.body;
     const wallet = getWallet(req.sessionID);
 
     if (!wallet.wdk) {
+      // #region agent log
+      fetch('http://127.0.0.1:7242/ingest/1f1b40aa-e1cc-43b9-a770-a02e331b2d08',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'server.js:464',message:'swap/quote wallet not initialized',data:{},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'A'})}).catch(()=>{});
+      // #endregion
       return res.status(400).json({
         success: false,
         error: 'Wallet not initialized'
@@ -468,13 +474,22 @@ app.post('/api/swap/quote', async (req, res) => {
     }
 
     if (!fromToken || !toToken || !amount) {
+      // #region agent log
+      fetch('http://127.0.0.1:7242/ingest/1f1b40aa-e1cc-43b9-a770-a02e331b2d08',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'server.js:470',message:'swap/quote missing params',data:{fromToken:!!fromToken,toToken:!!toToken,amount:!!amount},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'C'})}).catch(()=>{});
+      // #endregion
       return res.status(400).json({
         success: false,
         error: 'Missing required parameters: fromToken, toToken, amount'
       });
     }
 
+    // #region agent log
+    fetch('http://127.0.0.1:7242/ingest/1f1b40aa-e1cc-43b9-a770-a02e331b2d08',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'server.js:477',message:'Before wallet.getSwapQuote call',data:{fromToken,toToken,amount,slippage,hasEthereumAccount:!!wallet.accounts.ethereum},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'A,B'})}).catch(()=>{});
+    // #endregion
     const quote = await wallet.getSwapQuote(fromToken, toToken, amount, slippage);
+    // #region agent log
+    fetch('http://127.0.0.1:7242/ingest/1f1b40aa-e1cc-43b9-a770-a02e331b2d08',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'server.js:478',message:'After wallet.getSwapQuote - success',data:{hasQuote:!!quote,quoteKeys:quote?Object.keys(quote):[]},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'A,B'})}).catch(()=>{});
+    // #endregion
 
     res.json({
       success: true,
@@ -485,6 +500,9 @@ app.post('/api/swap/quote', async (req, res) => {
       slippage
     });
   } catch (error) {
+    // #region agent log
+    fetch('http://127.0.0.1:7242/ingest/1f1b40aa-e1cc-43b9-a770-a02e331b2d08',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'server.js:488',message:'swap/quote error caught',data:{errorMessage:error.message,errorStack:error.stack,errorName:error.name},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'A,B,C,D,E'})}).catch(()=>{});
+    // #endregion
     console.error('❌ Swap quote error:', error);
     res.status(500).json({
       success: false,
@@ -496,10 +514,16 @@ app.post('/api/swap/quote', async (req, res) => {
 // POST /api/swap/execute - Execute swap using Velora
 app.post('/api/swap/execute', async (req, res) => {
   try {
+    // #region agent log
+    fetch('http://127.0.0.1:7242/ingest/1f1b40aa-e1cc-43b9-a770-a02e331b2d08',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'server.js:497',message:'swap/execute endpoint called',data:{fromToken:req.body.fromToken,toToken:req.body.toToken,amount:req.body.amount,slippage:req.body.slippage,hasWallet:!!getWallet(req.sessionID).wdk},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'A,B,C,D'})}).catch(()=>{});
+    // #endregion
     const { fromToken, toToken, amount, slippage = 0.5 } = req.body;
     const wallet = getWallet(req.sessionID);
 
     if (!wallet.wdk) {
+      // #region agent log
+      fetch('http://127.0.0.1:7242/ingest/1f1b40aa-e1cc-43b9-a770-a02e331b2d08',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'server.js:502',message:'swap/execute wallet not initialized',data:{},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'A'})}).catch(()=>{});
+      // #endregion
       return res.status(400).json({
         success: false,
         error: 'Wallet not initialized'
@@ -507,13 +531,22 @@ app.post('/api/swap/execute', async (req, res) => {
     }
 
     if (!fromToken || !toToken || !amount) {
+      // #region agent log
+      fetch('http://127.0.0.1:7242/ingest/1f1b40aa-e1cc-43b9-a770-a02e331b2d08',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'server.js:509',message:'swap/execute missing params',data:{fromToken:!!fromToken,toToken:!!toToken,amount:!!amount},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'C'})}).catch(()=>{});
+      // #endregion
       return res.status(400).json({
         success: false,
         error: 'Missing required parameters: fromToken, toToken, amount'
       });
     }
 
+    // #region agent log
+    fetch('http://127.0.0.1:7242/ingest/1f1b40aa-e1cc-43b9-a770-a02e331b2d08',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'server.js:516',message:'Before wallet.executeSwap call',data:{fromToken,toToken,amount,slippage,hasEthereumAccount:!!wallet.accounts.ethereum},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'A,B'})}).catch(()=>{});
+    // #endregion
     const result = await wallet.executeSwap(fromToken, toToken, amount, slippage);
+    // #region agent log
+    fetch('http://127.0.0.1:7242/ingest/1f1b40aa-e1cc-43b9-a770-a02e331b2d08',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'server.js:517',message:'After wallet.executeSwap - success',data:{hasResult:!!result,hash:result?.hash,hasHash:!!result?.hash},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'A,B'})}).catch(()=>{});
+    // #endregion
 
     res.json({
       success: true,
@@ -525,6 +558,9 @@ app.post('/api/swap/execute', async (req, res) => {
       amount
     });
   } catch (error) {
+    // #region agent log
+    fetch('http://127.0.0.1:7242/ingest/1f1b40aa-e1cc-43b9-a770-a02e331b2d08',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'server.js:528',message:'swap/execute error caught',data:{errorMessage:error.message,errorStack:error.stack,errorName:error.name},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'A,B,C,D,E'})}).catch(()=>{});
+    // #endregion
     console.error('❌ Swap execute error:', error);
     res.status(500).json({
       success: false,

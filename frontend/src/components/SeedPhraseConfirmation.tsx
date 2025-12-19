@@ -232,7 +232,11 @@ export const SeedPhraseConfirmation: React.FC<SeedPhraseConfirmationProps> = ({
           transition={{ delay: 0.4 }}
           whileHover={{ scale: isComplete ? 1.02 : 1 }}
           whileTap={{ scale: isComplete ? 0.98 : 1 }}
-          onClick={onConfirm}
+          onClick={() => {
+            if (isComplete && !hasError) {
+              onConfirm();
+            }
+          }}
           disabled={!isComplete || hasError}
           className="w-full btn-primary py-4 disabled:opacity-50 disabled:cursor-not-allowed"
         >

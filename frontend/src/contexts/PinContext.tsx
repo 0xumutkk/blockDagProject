@@ -215,7 +215,14 @@ export const PinProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           setIsUnlocked(false);
         } else {
           // Check if wallet exists in IndexedDB
-          const hasWallet = await secureStorage.hasWallet();
+          // Add timeout to prevent infinite waiting
+          const hasWalletPromise = secureStorage.hasWallet();
+          const timeoutPromise = new Promise<boolean>((resolve) => {
+            setTimeout(() => {
+              resolve(false);
+            }, 6000); // 6 second timeout
+          });
+          const hasWallet = await Promise.race([hasWalletPromise, timeoutPromise]);
           setIsPinSet(hasWallet);
           setIsUnlocked(false);
         }

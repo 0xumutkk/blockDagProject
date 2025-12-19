@@ -806,26 +806,50 @@ class WalletFoundation {
    */
   async getSwapQuote(fromToken, toToken, amount, slippage = 0.5) {
     try {
+      // #region agent log
+      fetch('http://127.0.0.1:7242/ingest/1f1b40aa-e1cc-43b9-a770-a02e331b2d08',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'WalletFoundation.js:807',message:'getSwapQuote called',data:{fromToken,toToken,amount,slippage,hasEthereumAccount:!!this.accounts.ethereum},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'A,B'})}).catch(()=>{});
+      // #endregion
       if (!this.accounts.ethereum || !this.accounts.ethereum.account) {
+        // #region agent log
+        fetch('http://127.0.0.1:7242/ingest/1f1b40aa-e1cc-43b9-a770-a02e331b2d08',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'WalletFoundation.js:810',message:'getSwapQuote - Ethereum account not derived',data:{hasEthereumAccount:!!this.accounts.ethereum,hasAccount:!!this.accounts.ethereum?.account},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'A'})}).catch(()=>{});
+        // #endregion
         throw new Error('Ethereum account not derived. Call deriveAccounts() first.');
       }
 
       const account = this.accounts.ethereum.account;
+      // #region agent log
+      fetch('http://127.0.0.1:7242/ingest/1f1b40aa-e1cc-43b9-a770-a02e331b2d08',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'WalletFoundation.js:814',message:'Before getSwapProtocol call',data:{accountType:typeof account,hasGetSwapProtocol:typeof account.getSwapProtocol==='function'},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'B'})}).catch(()=>{});
+      // #endregion
       const velora = account.getSwapProtocol('velora');
+      // #region agent log
+      fetch('http://127.0.0.1:7242/ingest/1f1b40aa-e1cc-43b9-a770-a02e331b2d08',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'WalletFoundation.js:815',message:'After getSwapProtocol call',data:{hasVelora:!!velora,veloraType:typeof velora},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'B'})}).catch(()=>{});
+      // #endregion
 
       if (!velora) {
+        // #region agent log
+        fetch('http://127.0.0.1:7242/ingest/1f1b40aa-e1cc-43b9-a770-a02e331b2d08',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'WalletFoundation.js:817',message:'getSwapQuote - Velora protocol not available',data:{},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'B'})}).catch(()=>{});
+        // #endregion
         throw new Error('Velora protocol not available. Ensure protocol is registered.');
       }
 
+      // #region agent log
+      fetch('http://127.0.0.1:7242/ingest/1f1b40aa-e1cc-43b9-a770-a02e331b2d08',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'WalletFoundation.js:820',message:'Before velora.quoteSwap call',data:{tokenIn:fromToken,tokenOut:toToken,tokenInAmount:amount,slippage},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'B,D,E'})}).catch(()=>{});
+      // #endregion
       const quote = await velora.quoteSwap({
         tokenIn: fromToken,
         tokenOut: toToken,
         tokenInAmount: amount,
         slippage: slippage
       });
+      // #region agent log
+      fetch('http://127.0.0.1:7242/ingest/1f1b40aa-e1cc-43b9-a770-a02e331b2d08',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'WalletFoundation.js:827',message:'After velora.quoteSwap - success',data:{hasQuote:!!quote,quoteKeys:quote?Object.keys(quote):[]},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'B'})}).catch(()=>{});
+      // #endregion
 
       return quote;
     } catch (error) {
+      // #region agent log
+      fetch('http://127.0.0.1:7242/ingest/1f1b40aa-e1cc-43b9-a770-a02e331b2d08',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'WalletFoundation.js:829',message:'getSwapQuote error caught',data:{errorMessage:error.message,errorStack:error.stack,errorName:error.name},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'A,B,C,D,E'})}).catch(()=>{});
+      // #endregion
       console.error('❌ Failed to get swap quote:', error.message);
       throw error;
     }
@@ -840,26 +864,50 @@ class WalletFoundation {
    */
   async executeSwap(fromToken, toToken, amount, slippage = 0.5) {
     try {
+      // #region agent log
+      fetch('http://127.0.0.1:7242/ingest/1f1b40aa-e1cc-43b9-a770-a02e331b2d08',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'WalletFoundation.js:841',message:'executeSwap called',data:{fromToken,toToken,amount,slippage,hasEthereumAccount:!!this.accounts.ethereum},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'A,B'})}).catch(()=>{});
+      // #endregion
       if (!this.accounts.ethereum || !this.accounts.ethereum.account) {
+        // #region agent log
+        fetch('http://127.0.0.1:7242/ingest/1f1b40aa-e1cc-43b9-a770-a02e331b2d08',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'WalletFoundation.js:844',message:'executeSwap - Ethereum account not derived',data:{hasEthereumAccount:!!this.accounts.ethereum,hasAccount:!!this.accounts.ethereum?.account},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'A'})}).catch(()=>{});
+        // #endregion
         throw new Error('Ethereum account not derived. Call deriveAccounts() first.');
       }
 
       const account = this.accounts.ethereum.account;
+      // #region agent log
+      fetch('http://127.0.0.1:7242/ingest/1f1b40aa-e1cc-43b9-a770-a02e331b2d08',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'WalletFoundation.js:848',message:'Before getSwapProtocol call in executeSwap',data:{accountType:typeof account,hasGetSwapProtocol:typeof account.getSwapProtocol==='function'},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'B'})}).catch(()=>{});
+      // #endregion
       const velora = account.getSwapProtocol('velora');
+      // #region agent log
+      fetch('http://127.0.0.1:7242/ingest/1f1b40aa-e1cc-43b9-a770-a02e331b2d08',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'WalletFoundation.js:849',message:'After getSwapProtocol call in executeSwap',data:{hasVelora:!!velora,veloraType:typeof velora},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'B'})}).catch(()=>{});
+      // #endregion
 
       if (!velora) {
+        // #region agent log
+        fetch('http://127.0.0.1:7242/ingest/1f1b40aa-e1cc-43b9-a770-a02e331b2d08',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'WalletFoundation.js:851',message:'executeSwap - Velora protocol not available',data:{},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'B'})}).catch(()=>{});
+        // #endregion
         throw new Error('Velora protocol not available. Ensure protocol is registered.');
       }
 
+      // #region agent log
+      fetch('http://127.0.0.1:7242/ingest/1f1b40aa-e1cc-43b9-a770-a02e331b2d08',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'WalletFoundation.js:854',message:'Before velora.swap call',data:{tokenIn:fromToken,tokenOut:toToken,tokenInAmount:amount,slippage},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'B,D,E'})}).catch(()=>{});
+      // #endregion
       const result = await velora.swap({
         tokenIn: fromToken,
         tokenOut: toToken,
         tokenInAmount: amount,
         slippage: slippage
       });
+      // #region agent log
+      fetch('http://127.0.0.1:7242/ingest/1f1b40aa-e1cc-43b9-a770-a02e331b2d08',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'WalletFoundation.js:861',message:'After velora.swap - success',data:{hasResult:!!result,hash:result?.hash,hasHash:!!result?.hash},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'B'})}).catch(()=>{});
+      // #endregion
 
       return result;
     } catch (error) {
+      // #region agent log
+      fetch('http://127.0.0.1:7242/ingest/1f1b40aa-e1cc-43b9-a770-a02e331b2d08',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'WalletFoundation.js:863',message:'executeSwap error caught',data:{errorMessage:error.message,errorStack:error.stack,errorName:error.name},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'A,B,C,D,E'})}).catch(()=>{});
+      // #endregion
       console.error('❌ Failed to execute swap:', error.message);
       throw error;
     }

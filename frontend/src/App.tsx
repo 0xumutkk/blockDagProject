@@ -111,15 +111,25 @@ function WalletOnboarding() {
         seedPhrase={seedPhrase}
         onBack={() => setOnboardingStep('seed-backup')}
         onConfirm={async () => {
-          // Store seed phrase with PIN encryption
-          if (pendingPin && seedPhrase) {
-            await secureStorage.init();
-            await secureStorage.storeSeedPhrase(seedPhrase, pendingPin);
-            // Set PIN (this will mark PIN as set)
-            await setPin(pendingPin);
-            // Unlock wallet
-            await unlock(pendingPin);
-            // Will navigate to dashboard (handled by parent)
+          try {
+            // Store seed phrase with PIN encryption
+            if (pendingPin && seedPhrase) {
+              await secureStorage.init();
+              await secureStorage.storeSeedPhrase(seedPhrase, pendingPin);
+              // Set PIN (this will mark PIN as set)
+              await setPin(pendingPin);
+              // Unlock wallet
+              await unlock(pendingPin);
+              // Clear onboarding state to trigger re-render
+              // The parent AppContent will detect isPinSet && isUnlocked and show MainAppContent
+              setOnboardingStep('welcome');
+              setWalletMode(null);
+              setPendingSeedPhrase(null);
+              setPendingPin(null);
+            }
+          } catch (error) {
+            console.error('onConfirm error:', error);
+            alert(`Error: ${error instanceof Error ? error.message : 'Failed to complete wallet setup'}`);
           }
         }}
       />
@@ -131,7 +141,6 @@ function WalletOnboarding() {
 
 // Wrapper component that uses WdkContext - only rendered when inside WdkProvider
 function MainAppContent() {
-  const { isReady: wdkIsReady } = useWdk();
   const [currentScreen, setCurrentScreen] = useState<Screen>('dashboard');
 
   return (
@@ -165,7 +174,6 @@ function MainAppContent() {
 
 function AppContent() {
   const { isPinSet, isUnlocked, needsMigration, migrateLegacyWallet, isLoading } = usePin();
-  const [currentScreen, setCurrentScreen] = useState<Screen>('dashboard');
 
   // Show loading while checking PIN status
   if (isLoading) {

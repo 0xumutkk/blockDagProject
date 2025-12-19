@@ -274,7 +274,9 @@ export const WdkProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   useEffect(() => {
     const autoRestore = async () => {
       // Don't auto-restore if already ready or loading
-      if (isReady || isLoading) return;
+      if (isReady || isLoading) {
+        return;
+      }
 
       try {
         // Check IndexedDB first (new secure storage)

@@ -1,4 +1,4 @@
-# 🌉 Baifrost - AI-Powered Crypto Wallet
+# 🌉 Baifrost - AI-Powered Multi-Chain Crypto Wallet
 
 <div align="center">
 
@@ -6,10 +6,13 @@
 ![License](https://img.shields.io/badge/license-MIT-blue?style=for-the-badge)
 ![TypeScript](https://img.shields.io/badge/TypeScript-007ACC?style=for-the-badge&logo=typescript&logoColor=white)
 ![React](https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
+![BlockDAG](https://img.shields.io/badge/BlockDAG-Buildathon-00D4FF?style=for-the-badge)
 
-**A next-generation, self-custodial crypto wallet with AI-powered voice assistant**
+**A next-generation, self-custodial crypto wallet with AI-powered voice assistant and BlockDAG support**
 
 [Features](#-features) • [Quick Start](#-quick-start) • [Documentation](#-documentation) • [Security](#-security)
+
+**Built for BlockDAG Buildathon Hackathon 🚀**
 
 </div>
 
@@ -23,10 +26,25 @@
 
 - 🤖 **AI Voice Assistant**: Interact with your wallet using natural language commands
 - 🔐 **Bank-Level Security**: IndexedDB + WebCrypto encryption with PIN protection
-- 🌐 **Multi-Chain Support**: Ethereum (Sepolia) and Bitcoin (Testnet) ready
-- 💱 **Built-in DEX**: Swap tokens directly within the wallet
+- 🌐 **Multi-Chain Support**: Ethereum (Sepolia), Bitcoin (Testnet), and **BlockDAG (Awakening Testnet)** ⚡
+- 💱 **Built-in DEX**: Swap tokens directly within the wallet with Velora protocol
 - 📱 **PWA Ready**: Install as a native app on any device
-- 🎨 **Beautiful UI**: Modern design with smooth animations
+- 🎨 **Beautiful UI**: Modern design with smooth animations and responsive token selectors
+- ⚡ **BlockDAG Native**: Full support for BlockDAG network with EVM compatibility
+
+---
+
+## 🆕 Recent Updates
+
+### BlockDAG Buildathon Integration
+- ✅ **Full BlockDAG Network Support**: Integrated BlockDAG Awakening Testnet (Chain ID: 1043)
+- ✅ **Multi-Chain Wallet**: Seamless switching between Ethereum, Bitcoin, and BlockDAG
+- ✅ **BlockDAG Transactions**: Send BDAG tokens with full EVM compatibility
+- ✅ **BlockDAG Explorer**: Direct links to BlockDAG transaction explorer
+- ✅ **Token Swapping**: Enhanced swap interface with improved token selector modals
+- ✅ **Fixed Positioning**: Token selector modals now use fixed positioning for better visibility
+- ✅ **IndexedDB Improvements**: Enhanced timeout handling and error recovery
+- ✅ **UI/UX Enhancements**: Improved modal positioning and click-outside-to-close functionality
 
 ---
 
@@ -36,10 +54,12 @@
 
 - ✅ **Self-Custodial**: Your keys, your crypto. Full control over your assets
 - ✅ **HD Wallet**: Generate or import 12-word seed phrases
-- ✅ **Multi-Chain**: Support for Ethereum and Bitcoin (easily extensible)
+- ✅ **Multi-Chain**: Support for Ethereum (Sepolia), Bitcoin (Testnet), and **BlockDAG (Awakening Testnet)**
+- ✅ **Chain Switching**: Seamlessly switch between supported chains with a single click
 - ✅ **Transaction History**: Real-time transaction tracking with block explorer links
-- ✅ **Token Balances**: View native and ERC-20 token balances
+- ✅ **Token Balances**: View native and ERC-20 token balances for all chains
 - ✅ **Contact Management**: Save and resolve addresses by name
+- ✅ **BlockDAG Integration**: Full EVM-compatible support for BlockDAG network
 
 ### AI Assistant Features
 
@@ -152,9 +172,16 @@ ETH_CHAIN_ID=11155111
 BTC_NETWORK=testnet
 BTC_RPC_URL=https://blockstream.info/testnet/api
 
+# BlockDAG Configuration (Awakening Testnet)
+BDAG_RPC_URL=https://rpc.awakening.bdagscan.com
+BDAG_CHAIN_ID=1043
+BDAG_EXPLORER_URL=https://awakening.bdagscan.com/
+
 # ElevenLabs AI Agent (required for AI features)
 ELEVENLABS_AGENT_ID=agent_3801kb9v9kkzfg5t4n7fw780qram
 ```
+
+**Note**: BlockDAG configuration is already set up by default. You can customize RPC endpoints if needed.
 
 ---
 
@@ -232,10 +259,19 @@ Click the chat icon in the bottom-right corner to open the AI assistant. Try the
 ### Swapping Tokens
 
 1. Navigate to **Swap** from the dashboard
-2. Select tokens to swap
-3. Enter amount
-4. Review quote and slippage
-5. Confirm swap
+2. Select **From** token (click the token button to open token selector)
+3. Select **To** token (click the token button to open token selector)
+4. Enter amount to swap
+5. Review quote, slippage tolerance, and estimated output
+6. Confirm swap
+7. Approve transaction when prompted
+
+**Token Selection Features:**
+- Search tokens by name or symbol
+- View token balances in the selector
+- See selected token indicator
+- Native token support (ETH, BTC, BDAG)
+- ERC-20 token support for all EVM chains
 
 ### Managing Contacts
 
@@ -352,6 +388,16 @@ this.wdk.registerWallet('xxx', WalletManagerXxx, {
 
 3. Add account derivation in `deriveAccounts()` method
 
+4. Update frontend `WdkContext.tsx` to include the new chain in `addresses` and `balances`
+
+5. Add chain selector option in `Dashboard.tsx`, `SendScreen.tsx`, and `ReceiveScreen.tsx`
+
+**Example: BlockDAG Integration**
+- BlockDAG uses EVM-compatible wallet manager (`WalletManagerEvm`)
+- RPC URL and Chain ID configured via environment variables
+- Transaction sending uses `eth_sendRawTransaction` RPC method
+- Explorer links dynamically generated based on chain
+
 ### Adding New Protocols
 
 1. Install the protocol module:
@@ -374,6 +420,7 @@ this.wdk.registerProtocol('ethereum', 'protocol-name', ProtocolClass, {
 
 - **Ethereum**: Sepolia Testnet (Chain ID: 11155111)
 - **Bitcoin**: Testnet
+- **BlockDAG**: Awakening Testnet (Chain ID: 1043) ⚡
 
 See [CONFIG.md](./CONFIG.md) for detailed network configuration, RPC endpoints, and mainnet setup instructions.
 
@@ -381,6 +428,18 @@ See [CONFIG.md](./CONFIG.md) for detailed network configuration, RPC endpoints, 
 
 - **Sepolia ETH**: https://sepoliafaucet.com/
 - **Bitcoin Testnet**: https://bitcoinfaucet.uo1.net/
+- **BlockDAG BDAG**: https://awakening.bdagscan.com/faucet ⚡
+
+### BlockDAG Network Details
+
+**Awakening Testnet** (BlockDAG Buildathon):
+- **Network Name**: Awakening Testnet
+- **RPC URL**: https://rpc.awakening.bdagscan.com
+- **Chain ID**: 1043
+- **Currency Symbol**: BDAG
+- **Explorer**: https://awakening.bdagscan.com/
+- **Faucet**: https://awakening.bdagscan.com/faucet
+- **EVM Compatible**: Yes ✅
 
 ---
 
@@ -429,6 +488,18 @@ npm test
 - Wait for auto-refresh (30 seconds)
 - Manually refresh from dashboard
 - Check RPC endpoint status
+
+**IndexedDB timeout errors:**
+- Clear browser cache and IndexedDB
+- Restart browser completely
+- Check browser console for specific errors
+- Use the reset wallet feature if needed
+
+**Token selector modal not visible:**
+- Ensure you're clicking the token button (not the amount input)
+- Check browser zoom level (should be 100%)
+- Try refreshing the page
+- Modal uses fixed positioning and should appear above all content
 
 ### Reset Wallet (Development Only)
 
@@ -495,15 +566,38 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 - [Tether WDK](https://github.com/tetherto/wdk-core) for the powerful wallet development kit
 - [ElevenLabs](https://elevenlabs.io/) for AI voice assistant technology
+- [BlockDAG Network](https://blockdagnetwork.io/) for the innovative blockchain platform
+- [NOWNodes](https://nownodes.io/) for BlockDAG RPC infrastructure
 - [React](https://react.dev/) and [Vite](https://vitejs.dev/) for the amazing developer experience
+- [Velora Protocol](https://velora.io/) for DEX swap functionality
 - The open-source community for inspiration and support
+
+## 🏆 BlockDAG Buildathon
+
+This project was built for the **BlockDAG Buildathon Hackathon**. It demonstrates:
+
+- ✅ Full BlockDAG network integration
+- ✅ EVM-compatible transaction handling
+- ✅ Multi-chain wallet architecture
+- ✅ Token swapping with Velora protocol
+- ✅ Modern UI/UX with responsive design
+- ✅ Secure self-custodial wallet implementation
+
+**BlockDAG Features Implemented:**
+- BlockDAG Awakening Testnet support
+- BDAG token balance display
+- BlockDAG transaction sending
+- BlockDAG explorer integration
+- Chain switching between Ethereum, Bitcoin, and BlockDAG
 
 ---
 
 <div align="center">
 
-**using React, TypeScript, and Tether WDK**
+**Built with React, TypeScript, Tether WDK, and BlockDAG**
 
-[⭐ Star us on GitHub](https://github.com/0xumutkk/baifrostWallet) • [🐛 Report Bug](https://github.com/0xumutkk/baifrostWallet/issues) • [💡 Request Feature](https://github.com/0xumutkk/baifrostWallet/issues)
+[⭐ Star us on GitHub](https://github.com/0xumutkk/blockDagProject) • [🐛 Report Bug](https://github.com/0xumutkk/blockDagProject/issues) • [💡 Request Feature](https://github.com/0xumutkk/blockDagProject/issues)
+
+**BlockDAG Buildathon 2024** 🚀
 
 </div>

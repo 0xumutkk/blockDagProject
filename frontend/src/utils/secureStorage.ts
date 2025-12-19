@@ -30,30 +30,102 @@ class SecureStorage {
    * Initialize IndexedDB
    */
   async init(): Promise<void> {
-    if (this.db) return;
+    if (this.db) {
+      return;
+    }
 
-    this.db = await openDB(this.DB_NAME, this.DB_VERSION, {
-      upgrade(db, oldVersion, newVersion, transaction) {
-        // Create wallet object store
-        if (!db.objectStoreNames.contains('wallet')) {
-          db.createObjectStore('wallet', { keyPath: 'id' });
-        }
+    // First, try to clear any pending delete operations
+    // If database is stuck in deleting state, try to delete it again and wait
+    try {
+      await new Promise<void>((resolve, reject) => {
+        let resolved = false;
+        const timeout = setTimeout(() => {
+          if (!resolved) {
+            resolved = true;
+            resolve();
+          }
+        }, 2000);
+        
+        const deleteReq = indexedDB.deleteDatabase(this.DB_NAME);
+        deleteReq.onsuccess = () => {
+          if (!resolved) {
+            resolved = true;
+            clearTimeout(timeout);
+            setTimeout(resolve, 1000);
+          }
+        };
+        deleteReq.onerror = () => {
+          if (!resolved) {
+            resolved = true;
+            clearTimeout(timeout);
+            setTimeout(resolve, 1000);
+          }
+        };
+        deleteReq.onblocked = () => {
+          if (!resolved) {
+            resolved = true;
+            clearTimeout(timeout);
+            setTimeout(resolve, 2000);
+          }
+        };
+      });
+    } catch (error) {
+      // Ignore errors during cleanup
+    }
 
-        // Create settings object store
-        if (!db.objectStoreNames.contains('settings')) {
-          db.createObjectStore('settings');
-        }
+    // Wait for any pending delete operations to complete
+    // Check if database is being deleted by trying to open it with a timeout
+    const MAX_RETRIES = 3;
+    const RETRY_DELAY = 1000; // 1 second between retries
+    
+    for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+      try {
+        // Use Promise.race to add timeout
+        const openDBPromise = openDB(this.DB_NAME, this.DB_VERSION, {
+          upgrade(db, oldVersion, newVersion, transaction) {
+            // Create wallet object store
+            if (!db.objectStoreNames.contains('wallet')) {
+              db.createObjectStore('wallet', { keyPath: 'id' });
+            }
 
-        // Create contacts object store (new in version 2)
-        if (!db.objectStoreNames.contains('contacts')) {
-          const contactStore = db.createObjectStore('contacts', { keyPath: 'id' });
-          // Create index for name search
-          contactStore.createIndex('name', 'name', { unique: false });
-          // Create index for address lookup
-          contactStore.createIndex('address', 'address', { unique: false });
+            // Create settings object store
+            if (!db.objectStoreNames.contains('settings')) {
+              db.createObjectStore('settings');
+            }
+
+            // Create contacts object store (new in version 2)
+            if (!db.objectStoreNames.contains('contacts')) {
+              const contactStore = db.createObjectStore('contacts', { keyPath: 'id' });
+              // Create index for name search
+              contactStore.createIndex('name', 'name', { unique: false });
+              // Create index for address lookup
+              contactStore.createIndex('address', 'address', { unique: false });
+            }
+          },
+        });
+        
+        const timeoutPromise = new Promise((_, reject) => {
+          setTimeout(() => reject(new Error('IndexedDB open timeout')), 5000);
+        });
+        
+        this.db = await Promise.race([openDBPromise, timeoutPromise]);
+        return; // Success, exit retry loop
+      } catch (error) {
+        // If this is the last attempt, throw a more helpful error
+        if (attempt === MAX_RETRIES - 1) {
+          console.error('IndexedDB init error after retries:', error);
+          const helpfulError = new Error(
+            'IndexedDB is stuck. Please close all browser tabs, wait a few seconds, and refresh the page. ' +
+            'If the problem persists, clear IndexedDB manually from browser DevTools (Application → IndexedDB → Delete WalletDB).'
+          );
+          helpfulError.name = 'IndexedDBError';
+          throw helpfulError;
         }
-      },
-    });
+        
+        // Wait before retrying
+        await new Promise(resolve => setTimeout(resolve, RETRY_DELAY));
+      }
+    }
   }
 
   /**
@@ -199,9 +271,23 @@ class SecureStorage {
    * Check if wallet exists
    */
   async hasWallet(): Promise<boolean> {
-    await this.init();
-    const walletData = await this.db!.get('wallet', 'seed') as WalletData | undefined;
-    return !!walletData;
+    try {
+      // Add timeout to init() call to prevent infinite waiting
+      const initPromise = this.init();
+      const timeoutPromise = new Promise((_, reject) => {
+        setTimeout(() => reject(new Error('hasWallet init timeout')), 5000);
+      });
+      
+      await Promise.race([initPromise, timeoutPromise]);
+      if (!this.db) {
+        return false;
+      }
+      const walletData = await this.db.get('wallet', 'seed') as WalletData | undefined;
+      return !!walletData;
+    } catch (error) {
+      console.error('hasWallet error:', error);
+      return false;
+    }
   }
 
   /**

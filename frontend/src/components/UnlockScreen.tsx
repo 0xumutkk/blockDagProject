@@ -264,21 +264,37 @@ export const UnlockScreen = () => {
                 sessionStorage.clear();
                 
                 // Delete IndexedDB database completely
-                const deleteReq = indexedDB.deleteDatabase('WalletDB');
-                deleteReq.onsuccess = () => {
-                  console.log('✅ WalletDB deleted');
-                  // Reload page to show WelcomeScreen
-                  window.location.reload();
-                };
-                deleteReq.onerror = () => {
-                  console.error('❌ Failed to delete WalletDB');
-                  // Still reload even if delete fails
-                  window.location.reload();
-                };
-                deleteReq.onblocked = () => {
-                  console.warn('⚠️ Delete blocked, reloading anyway');
-                  window.location.reload();
-                };
+                // Wait for delete to complete before reloading
+                await new Promise<void>((resolve) => {
+                  const deleteReq = indexedDB.deleteDatabase('WalletDB');
+                  
+                  deleteReq.onsuccess = () => {
+                    console.log('✅ WalletDB deleted');
+                    // Wait a bit more to ensure delete is fully processed
+                    setTimeout(() => {
+                      resolve();
+                    }, 500);
+                  };
+                  
+                  deleteReq.onerror = () => {
+                    console.error('❌ Failed to delete WalletDB');
+                    // Still resolve to continue with reload
+                    setTimeout(() => {
+                      resolve();
+                    }, 500);
+                  };
+                  
+                  deleteReq.onblocked = () => {
+                    console.warn('⚠️ Delete blocked');
+                    // Close any open connections and retry
+                    setTimeout(() => {
+                      resolve();
+                    }, 1000);
+                  };
+                });
+                
+                // Reload page to show WelcomeScreen
+                window.location.reload();
               } catch (error) {
                 console.error('Reset error:', error);
                 // Force reload even if there's an error
