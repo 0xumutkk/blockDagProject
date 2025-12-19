@@ -11,6 +11,9 @@ export interface InitializeResponse {
     bitcoin: {
       address: string;
     };
+    blockdag: {
+      address: string;
+    };
   };
 }
 

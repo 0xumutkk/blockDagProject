@@ -57,6 +57,15 @@ class WalletFoundation {
         derivationPath: "m/84'/1'/0'/0" // BIP84 (native segwit) for testnet
       });
 
+      // Register BlockDAG wallet (using Awakening Testnet, EVM compatible)
+      const bdagRpcUrl = process.env.BDAG_RPC_URL || 'https://rpc.awakening.bdagscan.com';
+      const bdagChainId = parseInt(process.env.BDAG_CHAIN_ID || '1043', 10);
+      this.wdk.registerWallet('blockdag', WalletManagerEvm, {
+        rpcUrl: bdagRpcUrl,
+        chainId: bdagChainId,
+        derivationPath: "m/44'/60'/0'/0" // EVM standard derivation path
+      });
+
       // Register Velora Swap protocol for Ethereum
       this.wdk.registerProtocol('ethereum', 'velora', VeloraProtocolEvm, {
         // Velora config - API key may be required for production
@@ -64,7 +73,7 @@ class WalletFoundation {
       });
 
       console.log('✅ WDK initialized successfully');
-      console.log('📊 Registered blockchains: Ethereum (Sepolia), Bitcoin (Testnet)');
+      console.log('📊 Registered blockchains: Ethereum (Sepolia), Bitcoin (Testnet), BlockDAG (Awakening Testnet)');
       console.log('🔄 Registered protocols: Velora Swap (Ethereum)\n');
 
       return true;
@@ -103,6 +112,17 @@ class WalletFoundation {
       };
       console.log(`✅ Bitcoin (Testnet) Account:`);
       console.log(`   Address: ${btcAddress}\n`);
+
+      // Derive BlockDAG account
+      const bdagAccount = await this.wdk.getAccount('blockdag', accountIndex);
+      const bdagAddress = await bdagAccount.getAddress();
+      this.accounts.blockdag = {
+        account: bdagAccount,
+        address: bdagAddress,
+        balance: '0'
+      };
+      console.log(`✅ BlockDAG (Awakening Testnet) Account:`);
+      console.log(`   Address: ${bdagAddress}\n`);
 
       return this.accounts;
     } catch (error) {
@@ -205,6 +225,54 @@ class WalletFoundation {
         console.log(`✅ Bitcoin Balance: ${btcBalance} BTC`);
       } catch (error) {
         console.log(`⚠️  Bitcoin Balance: Unable to fetch (${error.message})`);
+      }
+
+      // Fetch BlockDAG balance
+      try {
+        const accountAddress = this.accounts.blockdag.address;
+        const rpcUrl = process.env.BDAG_RPC_URL || 'https://rpc.awakening.bdagscan.com';
+        
+        console.log(`🔍 [fetchBalances] Fetching BlockDAG balance for address: ${accountAddress}`);
+        
+        const response = await fetch(rpcUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            jsonrpc: '2.0',
+            method: 'eth_getBalance',
+            params: [accountAddress, 'latest'],
+            id: 1
+          })
+        });
+        
+        const data = await response.json();
+        console.log(`🔍 [fetchBalances] BlockDAG RPC response:`, data);
+        
+        if (data.error) {
+          throw new Error(`RPC error: ${data.error.message || JSON.stringify(data.error)}`);
+        }
+        
+        if (data.result) {
+          const balanceWei = BigInt(data.result);
+          const weiPerBdag = BigInt('1000000000000000000');
+          const wholeBdag = balanceWei / weiPerBdag;
+          const remainderWei = balanceWei % weiPerBdag;
+          const remainderStr = remainderWei.toString().padStart(18, '0');
+          const remainderTrimmed = remainderStr.replace(/0+$/, '');
+          const balanceBdag = remainderTrimmed 
+            ? `${wholeBdag.toString()}.${remainderTrimmed}` 
+            : wholeBdag.toString();
+          const balanceFormatted = parseFloat(balanceBdag).toFixed(4);
+          
+          this.accounts.blockdag.balance = balanceFormatted;
+          console.log(`✅ BlockDAG Balance: ${balanceFormatted} BDAG (from ${balanceWei.toString()} wei)`);
+        } else {
+          throw new Error('RPC returned no result');
+        }
+      } catch (error) {
+        console.error(`❌ BlockDAG Balance: Error fetching balance:`, error);
+        console.log(`⚠️  BlockDAG Balance: Unable to fetch (${error.message})`);
+        this.accounts.blockdag.balance = '0';
       }
 
       console.log('');
@@ -475,6 +543,207 @@ class WalletFoundation {
   }
 
   /**
+   * Send BlockDAG transaction using direct RPC
+   * @param {string} toAddress - Recipient address
+   * @param {string} amount - Amount in BDAG
+   */
+  async sendBlockDagTransaction(toAddress, amount) {
+    try {
+      if (!this.accounts.blockdag || !this.accounts.blockdag.account) {
+        throw new Error('BlockDAG account not derived. Call deriveAccounts() first.');
+      }
+
+      console.log('\n📝 Sending BlockDAG transaction (Awakening Testnet)...');
+      console.log(`   To: ${toAddress}`);
+      console.log(`   Amount: ${amount} BDAG\n`);
+
+      const account = this.accounts.blockdag.account;
+      const fromAddress = this.accounts.blockdag.address;
+      const rpcUrl = process.env.BDAG_RPC_URL || 'https://rpc.awakening.bdagscan.com';
+      const chainId = parseInt(process.env.BDAG_CHAIN_ID || '1043', 10);
+
+      // Convert BDAG to wei (18 decimals, same as ETH)
+      const amountWei = BigInt(Math.floor(parseFloat(amount) * 1e18)).toString();
+
+      // Get nonce
+      const nonceResponse = await fetch(rpcUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          method: 'eth_getTransactionCount',
+          params: [fromAddress, 'latest'],
+          id: 1
+        })
+      });
+      const nonceData = await nonceResponse.json();
+      if (nonceData.error) {
+        throw new Error(`Failed to get nonce: ${nonceData.error.message}`);
+      }
+      const nonce = nonceData.result;
+
+      // Get gas price
+      const gasPriceResponse = await fetch(rpcUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          method: 'eth_gasPrice',
+          params: [],
+          id: 1
+        })
+      });
+      const gasPriceData = await gasPriceResponse.json();
+      if (gasPriceData.error) {
+        throw new Error(`Failed to get gas price: ${gasPriceData.error.message}`);
+      }
+      const gasPrice = gasPriceData.result;
+
+      // Estimate gas limit
+      const gasLimitResponse = await fetch(rpcUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          method: 'eth_estimateGas',
+          params: [{
+            from: fromAddress,
+            to: toAddress,
+            value: `0x${BigInt(amountWei).toString(16)}`
+          }],
+          id: 1
+        })
+      });
+      const gasLimitData = await gasLimitResponse.json();
+      const gasLimit = gasLimitData.error ? '0x5208' : gasLimitData.result; // Default 21000 if estimation fails
+
+      // Build transaction object
+      const transaction = {
+        to: toAddress,
+        value: `0x${BigInt(amountWei).toString(16)}`,
+        gas: gasLimit,
+        gasPrice: gasPrice,
+        nonce: nonce,
+        chainId: `0x${chainId.toString(16)}`
+      };
+
+      console.log('🔍 [sendBlockDagTransaction] Transaction object:', transaction);
+
+      if (!this.seedPhrase) {
+        throw new Error('Seed phrase not available for transaction signing');
+      }
+
+      // Get private key or derive from seed phrase (same logic as Ethereum)
+      let bdagWallet = null;
+      let privateKey = null;
+      
+      // Try to access private key from account object
+      if (account.privateKey) {
+        privateKey = account.privateKey;
+      } else if (account._privateKey) {
+        privateKey = account._privateKey;
+      } else if (account.wallet && account.wallet.privateKey) {
+        privateKey = account.wallet.privateKey;
+      } else if (account.signer && account.signer.privateKey) {
+        privateKey = account.signer.privateKey;
+      }
+      
+      // If we found private key, use it directly
+      if (privateKey) {
+        try {
+          const { Wallet } = await import('ethers');
+          bdagWallet = new Wallet(privateKey);
+          if (bdagWallet.address.toLowerCase() !== fromAddress.toLowerCase()) {
+            bdagWallet = null;
+          }
+        } catch (pkError) {
+          bdagWallet = null;
+        }
+      }
+      
+      // If private key method didn't work, try derivation from seed phrase
+      if (!bdagWallet) {
+        const mnemonic = Mnemonic.fromPhrase(this.seedPhrase);
+        const hdNode = HDNodeWallet.fromPhrase(mnemonic.phrase);
+        const accountIndex = 0;
+        
+        if (hdNode.address.toLowerCase() === fromAddress.toLowerCase()) {
+          bdagWallet = hdNode;
+        } else {
+          const pathsToTry = [
+            `m/44'/60'/${accountIndex}'/0/0`,
+            `m/44'/60'/${accountIndex}'/0`,
+            `m/44'/60'/${accountIndex}'`,
+            "m/44'/60'/0'/0/0",
+            "m/44'/60'/0'/0",
+            "m/44'/60'/0'",
+          ];
+          
+          for (const path of pathsToTry) {
+            try {
+              const wallet = hdNode.derivePath(path);
+              if (wallet.address.toLowerCase() === fromAddress.toLowerCase()) {
+                bdagWallet = wallet;
+                break;
+              }
+            } catch (e) {
+              // Continue to next path
+            }
+          }
+        }
+        
+        if (!bdagWallet) {
+          throw new Error(`Cannot derive matching address for ${fromAddress}`);
+        }
+      }
+      
+      const txRequest = {
+        to: toAddress,
+        value: BigInt(amountWei),
+        gasLimit: BigInt(gasLimit),
+        gasPrice: BigInt(gasPrice),
+        nonce: parseInt(nonce, 16),
+        chainId: chainId
+      };
+      
+      console.log('🔍 [sendBlockDagTransaction] Signing transaction with ethers.js...');
+      const signedTx = await bdagWallet.signTransaction(txRequest);
+      
+      // Send raw transaction using direct RPC
+      console.log('🔍 [sendBlockDagTransaction] Broadcasting transaction via RPC...');
+      const sendResponse = await fetch(rpcUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          method: 'eth_sendRawTransaction',
+          params: [signedTx],
+          id: 1
+        })
+      });
+
+      const sendData = await sendResponse.json();
+      console.log('🔍 [sendBlockDagTransaction] RPC response:', sendData);
+      
+      if (sendData.error) {
+        throw new Error(`Failed to send transaction: ${sendData.error.message}`);
+      }
+
+      const txHash = sendData.result;
+      console.log(`✅ [sendBlockDagTransaction] Transaction sent! Hash: ${txHash}\n`);
+
+      return {
+        hash: txHash,
+        fee: String(parseInt(gasLimit, 16) * parseInt(gasPrice, 16))
+      };
+    } catch (error) {
+      console.error('❌ Failed to send BlockDAG transaction:', error.message);
+      console.error('❌ Error stack:', error.stack);
+      throw error;
+    }
+  }
+
+  /**
    * Example: Prepare Ethereum transaction (DOES NOT BROADCAST)
    * @param {string} toAddress - Recipient address
    * @param {string} amount - Amount in ETH
@@ -723,14 +992,34 @@ class WalletFoundation {
 
   /**
    * Get transaction history for an address
-   * @param {string} address - Ethereum address to get transactions for
+   * @param {string} address - Address to get transactions for
    * @param {number} limit - Maximum number of transactions to return (default: 50)
+   * @param {string} chain - Chain type: 'ethereum', 'bitcoin', or 'blockdag' (default: 'ethereum')
    */
-  async getTransactionHistory(address, limit = 50) {
+  async getTransactionHistory(address, limit = 50, chain = 'ethereum') {
     try {
-      console.log(`🔍 [getTransactionHistory] Fetching transactions for address: ${address}`);
+      console.log(`🔍 [getTransactionHistory] Fetching transactions for address: ${address}, chain: ${chain}`);
 
-      // Use Etherscan API for Sepolia testnet
+      // BlockDAG transaction history - use RPC or return empty for now
+      // BlockDAG explorer API may not be available, so we'll use RPC methods
+      if (chain === 'blockdag') {
+        console.log(`🔍 [getTransactionHistory] BlockDAG chain detected, using RPC methods`);
+        // For now, return empty array as BlockDAG explorer API may not be available
+        // In the future, we can implement RPC-based transaction history
+        console.log(`ℹ️  [getTransactionHistory] BlockDAG transaction history not yet implemented via RPC`);
+        return [];
+      }
+
+      // Bitcoin transaction history
+      if (chain === 'bitcoin') {
+        console.log(`🔍 [getTransactionHistory] Bitcoin chain detected`);
+        // Bitcoin transaction history would use Blockstream API
+        // For now, return empty array
+        console.log(`ℹ️  [getTransactionHistory] Bitcoin transaction history not yet implemented`);
+        return [];
+      }
+
+      // Use Etherscan API for Sepolia testnet (Ethereum)
       // Note: For production, you might want to use your own Etherscan API key
       // Free tier allows 5 calls/second
       const apiUrl = `https://api-sepolia.etherscan.io/api?module=account&action=txlist&address=${address}&startblock=0&endblock=99999999&page=1&offset=${limit}&sort=desc`;
@@ -901,6 +1190,10 @@ class WalletFoundation {
           bitcoin: {
             address: this.accounts.bitcoin.address,
             balance: String(this.accounts.bitcoin.balance || '0')
+          },
+          blockdag: {
+            address: this.accounts.blockdag.address,
+            balance: String(this.accounts.blockdag.balance || '0')
           }
         }
       };
@@ -924,7 +1217,7 @@ class WalletFoundation {
   getSummary() {
     return {
       status: 'foundation_ready',
-      chains: ['ethereum', 'bitcoin'],
+      chains: ['ethereum', 'bitcoin', 'blockdag'],
       accounts: {
         ethereum: {
           address: this.accounts.ethereum?.address || 'N/A',
@@ -933,6 +1226,10 @@ class WalletFoundation {
         bitcoin: {
           address: this.accounts.bitcoin?.address || 'N/A',
           balance: String(this.accounts.bitcoin?.balance || '0')
+        },
+        blockdag: {
+          address: this.accounts.blockdag?.address || 'N/A',
+          balance: String(this.accounts.blockdag?.balance || '0')
         }
       }
     };

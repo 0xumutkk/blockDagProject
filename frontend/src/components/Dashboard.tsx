@@ -8,32 +8,64 @@ import {
   TrendingUp,
   Copy,
   RefreshCw,
-  ChevronRight
+  ChevronRight,
+  ChevronDown
 } from 'lucide-react';
 import { useWdk } from '../contexts/WdkContext';
 import { useTokenList } from '../hooks/useTokenTransfer';
 import { BalanceSkeleton } from './LoadingSkeleton';
 import { TransactionList } from './TransactionList';
 
+type ChainType = 'ethereum' | 'bitcoin' | 'blockdag';
+
 interface DashboardProps {
   onNavigate?: (screen: 'send' | 'swap' | 'receive') => void;
 }
 
 export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
-  const { address, balance, isReady, refreshBalance, isLoading, error, restoreWalletFromStorage } = useWdk();
-  const { data: tokenList, isLoading: tokensLoading } = useTokenList('ethereum');
+  const { 
+    address, 
+    balance, 
+    isReady, 
+    refreshBalance, 
+    isLoading, 
+    error, 
+    restoreWalletFromStorage,
+    selectedChain,
+    setSelectedChain,
+    balances
+  } = useWdk();
+  const { data: tokenList, isLoading: tokensLoading } = useTokenList(selectedChain);
   const [copied, setCopied] = useState(false);
   const [lastRefresh, setLastRefresh] = useState<Date | null>(null);
+  const [chainSelectorOpen, setChainSelectorOpen] = useState(false);
 
-  // Debug log - track all state changes
+  const chainSymbols: Record<ChainType, string> = {
+    ethereum: 'ETH',
+    bitcoin: 'BTC',
+    blockdag: 'BDAG',
+  };
+
+  const chainNames: Record<ChainType, string> = {
+    ethereum: 'Ethereum',
+    bitcoin: 'Bitcoin',
+    blockdag: 'BlockDAG',
+  };
+
+  // Close chain selector when clicking outside
   useEffect(() => {
-    console.log('📊 [Dashboard] Render - isReady:', isReady, 'isLoading:', isLoading, 'address:', address, 'error:', error);
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as HTMLElement;
+      if (!target.closest('.chain-selector-container')) {
+        setChainSelectorOpen(false);
+      }
+    };
     
-    // If wallet becomes ready, log it
-    if (isReady && address) {
-      console.log('✅ [Dashboard] Wallet is ready! Address:', address);
+    if (chainSelectorOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+      return () => document.removeEventListener('mousedown', handleClickOutside);
     }
-  }, [isReady, isLoading, address, error]);
+  }, [chainSelectorOpen]);
 
   const handleCopyAddress = async () => {
     if (address) {
@@ -52,7 +84,12 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   const formatUSD = (bal: string | null) => {
     if (!bal) return '$0.00';
     // Placeholder: In production, fetch real USD price
-    const num = parseFloat(bal) * 2500; // Example ETH price
+    const priceMap: Record<ChainType, number> = {
+      ethereum: 2500,
+      bitcoin: 45000,
+      blockdag: 1, // Placeholder price
+    };
+    const num = parseFloat(bal) * (priceMap[selectedChain] || 1);
     return `$${num.toFixed(2)}`;
   };
 
@@ -160,24 +197,67 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
             <div>
               <p className="text-baifrost-beige/80 text-sm mb-1">Total Balance</p>
               <h2 className="text-4xl font-bold text-white mb-1">
-                {formatBalance(balance)} ETH
+                {formatBalance(balance)} {chainSymbols[selectedChain]}
               </h2>
               <p className="text-baifrost-beige/60 text-sm">
                 {formatUSD(balance)}
                 <span className="text-baifrost-teal ml-2">+0.7%</span>
               </p>
             </div>
-            <motion.button
-              whileHover={{ rotate: 180 }}
-              whileTap={{ scale: 0.9 }}
-              onClick={async () => {
-                await refreshBalance();
-                setLastRefresh(new Date());
-              }}
-              className="p-3 bg-white/10 rounded-full hover:bg-white/20 transition-colors"
-            >
-              <RefreshCw className="w-5 h-5 text-white" />
-            </motion.button>
+            <div className="flex items-center gap-2">
+              {/* Chain Selector */}
+              <div className="relative chain-selector-container">
+                <motion.button
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                  onClick={() => setChainSelectorOpen(!chainSelectorOpen)}
+                  className="flex items-center gap-2 px-3 py-2 bg-white/10 rounded-lg border border-baifrost-teal/20 hover:border-baifrost-teal/40 transition-colors"
+                >
+                  <span className="text-sm text-white font-medium">
+                    {chainNames[selectedChain]}
+                  </span>
+                  <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform ${chainSelectorOpen ? 'rotate-180' : ''}`} />
+                </motion.button>
+                
+                {chainSelectorOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="absolute top-full mt-2 right-0 bg-gray-800 border border-baifrost-teal/20 rounded-lg shadow-xl z-10 min-w-[150px]"
+                  >
+                    {(['ethereum', 'bitcoin', 'blockdag'] as ChainType[]).map((chain) => (
+                      <button
+                        key={chain}
+                        onClick={() => {
+                          setSelectedChain(chain);
+                          setChainSelectorOpen(false);
+                          refreshBalance(chain);
+                        }}
+                        className={`w-full text-left px-4 py-2 text-sm transition-colors ${
+                          selectedChain === chain
+                            ? 'bg-baifrost-teal/20 text-baifrost-teal'
+                            : 'text-gray-300 hover:bg-gray-700'
+                        }`}
+                      >
+                        {chainNames[chain]}
+                      </button>
+                    ))}
+                  </motion.div>
+                )}
+              </div>
+              
+              <motion.button
+                whileHover={{ rotate: 180 }}
+                whileTap={{ scale: 0.9 }}
+                onClick={async () => {
+                  await refreshBalance(selectedChain);
+                  setLastRefresh(new Date());
+                }}
+                className="p-3 bg-white/10 rounded-full hover:bg-white/20 transition-colors"
+              >
+                <RefreshCw className="w-5 h-5 text-white" />
+              </motion.button>
+            </div>
           </div>
         </motion.div>
 
@@ -257,8 +337,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
                     <span className="text-white font-bold text-sm">ETH</span>
                   </div>
                   <div>
-                    <p className="font-semibold text-white">{formatBalance(balance)} ETH</p>
-                    <p className="text-sm text-gray-400">{formatUSD(balance)}</p>
+                    <p className="font-semibold text-white">{formatBalance(balances.ethereum)} ETH</p>
+                    <p className="text-sm text-gray-400">{formatUSD(balances.ethereum)}</p>
                   </div>
                 </div>
                 <div className="text-right">
@@ -311,7 +391,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
               View All
             </button>
           </div>
-          <TransactionList chain="ethereum" limit={5} />
+          <TransactionList chain={selectedChain} limit={5} />
         </motion.div>
       </div>
     </div>

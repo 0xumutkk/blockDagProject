@@ -13,6 +13,12 @@ ETH_CHAIN_ID=11155111
 BTC_NETWORK=testnet
 BTC_RPC_URL=https://blockstream.info/testnet/api
 
+# BlockDAG Configuration
+BDAG_RPC_URL=https://rpc.awakening.bdagscan.com
+BDAG_CHAIN_ID=1043
+BDAG_EXPLORER_URL=https://awakening.bdagscan.com/
+BDAG_FAUCET_URL=https://awakening.bdagscan.com/faucet
+
 # Wallet Configuration
 DEFAULT_ACCOUNT_INDEX=0
 ```
@@ -51,6 +57,17 @@ DEFAULT_ACCOUNT_INDEX=0
 - Network: mainnet
 - API: https://blockstream.info/api
 - Explorer: https://blockstream.info/
+
+### BlockDAG Networks
+
+**Awakening Testnet** (Recommended for development):
+- Network Name: Awakening Testnet
+- RPC URL: https://rpc.awakening.bdagscan.com
+- Chain ID: 1043
+- Currency Symbol: BDAG
+- Explorer: https://awakening.bdagscan.com/
+- Faucet: https://awakening.bdagscan.com/faucet
+- Relayer RPC: relay.awakening.bdagscan.com (optional)
 
 ## Derivation Paths
 

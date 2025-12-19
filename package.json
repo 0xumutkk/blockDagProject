@@ -32,5 +32,8 @@
     "ethers": "^6.15.0",
     "express": "^5.1.0",
     "express-session": "^1.18.2"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
   }
 }

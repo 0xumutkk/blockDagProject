@@ -67,7 +67,7 @@ app.post('/api/wallet/initialize', async (req, res) => {
     await wallet.deriveAccounts(0);
 
     // Ensure accounts are ready
-    if (!wallet.accounts.ethereum || !wallet.accounts.bitcoin) {
+    if (!wallet.accounts.ethereum || !wallet.accounts.bitcoin || !wallet.accounts.blockdag) {
       throw new Error('Failed to derive accounts');
     }
 
@@ -82,6 +82,9 @@ app.post('/api/wallet/initialize', async (req, res) => {
         },
         bitcoin: {
           address: wallet.accounts.bitcoin.address
+        },
+        blockdag: {
+          address: wallet.accounts.blockdag.address
         }
       }
     };
@@ -350,6 +353,40 @@ app.post('/api/wallet/transaction/send', async (req, res) => {
       }
     }
 
+    // For BlockDAG, use direct RPC method (EVM compatible)
+    if (chain === 'blockdag') {
+      console.log('📤 [Send Transaction API] BlockDAG chain detected');
+      
+      if (toAddress && amount) {
+        console.log('📤 [Send Transaction API] Using direct RPC method for BlockDAG (toAddress + amount)');
+        try {
+          if (!wallet.seedPhrase) {
+            throw new Error('Seed phrase not available in wallet instance. Wallet may need to be re-initialized.');
+          }
+          
+          const result = await wallet.sendBlockDagTransaction(toAddress, amount);
+          console.log(`✅ [Send Transaction API] BlockDAG transaction sent successfully: ${result.hash}`);
+          return res.json({
+            success: true,
+            chain,
+            hash: result.hash,
+            fee: result.fee || '0'
+          });
+        } catch (sendError) {
+          console.error('❌ [Send Transaction API] sendBlockDagTransaction error:', sendError);
+          return res.status(500).json({
+            success: false,
+            error: sendError.message || 'Failed to send BlockDAG transaction'
+          });
+        }
+      } else {
+        return res.status(400).json({
+          success: false,
+          error: 'BlockDAG transactions require toAddress and amount parameters.'
+        });
+      }
+    }
+
     // For other chains (Bitcoin, etc.), use the account's sendTransaction method
     const result = await account.account.sendTransaction(transaction);
 
@@ -396,9 +433,9 @@ app.get('/api/wallet/transactions/:chain/:address', async (req, res) => {
       });
     }
 
-    console.log('📜 [Transaction History API] Fetching transaction history for address:', address);
-    // Get transaction history from blockchain using Etherscan API
-    const transactions = await wallet.getTransactionHistory(address, 50);
+    console.log('📜 [Transaction History API] Fetching transaction history for address:', address, 'chain:', chain);
+    // Get transaction history from blockchain
+    const transactions = await wallet.getTransactionHistory(address, 50, chain);
     console.log(`📜 [Transaction History API] Found ${transactions.length} transactions`);
     
     res.json({

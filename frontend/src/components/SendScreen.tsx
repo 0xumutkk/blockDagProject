@@ -25,9 +25,19 @@ interface SendScreenProps {
   onBack: () => void;
 }
 
+type ChainType = 'ethereum' | 'bitcoin' | 'blockdag';
+
 export const SendScreen: React.FC<SendScreenProps> = ({ onBack }) => {
-  const { address, balance, refreshBalance } = useWdk();
-  const { data: tokenList } = useTokenList('ethereum');
+  const { 
+    address, 
+    balance, 
+    refreshBalance,
+    selectedChain,
+    setSelectedChain,
+    addresses,
+    balances
+  } = useWdk();
+  const { data: tokenList } = useTokenList(selectedChain);
   const sendMutation = useSendTransaction();
   const [toAddress, setToAddress] = useState('');
   const [amount, setAmount] = useState('');
@@ -45,6 +55,7 @@ export const SendScreen: React.FC<SendScreenProps> = ({ onBack }) => {
   const [showAddContactModal, setShowAddContactModal] = useState(false);
   const [newContactName, setNewContactName] = useState('');
   const [contactSearchQuery, setContactSearchQuery] = useState('');
+  const [showChainSelector, setShowChainSelector] = useState(false);
 
   // Load contacts on mount
   useEffect(() => {
@@ -176,7 +187,7 @@ export const SendScreen: React.FC<SendScreenProps> = ({ onBack }) => {
 
     try {
       const result = await sendMutation.mutateAsync({
-        chain: 'ethereum',
+        chain: selectedChain,
         toAddress: toAddress.trim(),
         amount: amount.trim(),
         tokenAddress: selectedToken === 'native' ? undefined : selectedToken,
@@ -218,17 +229,60 @@ export const SendScreen: React.FC<SendScreenProps> = ({ onBack }) => {
         <motion.div
           initial={{ opacity: 0, x: -20 }}
           animate={{ opacity: 1, x: 0 }}
-          className="flex items-center gap-4 mb-6"
+          className="flex items-center justify-between mb-6"
         >
-          <motion.button
-            whileHover={{ scale: 1.1 }}
-            whileTap={{ scale: 0.9 }}
-            onClick={onBack}
-            className="p-2 hover:bg-gray-800/50 rounded-lg transition-colors"
-          >
-            <ArrowLeft className="w-5 h-5 text-baifrost-teal" />
-          </motion.button>
-          <h1 className="text-2xl font-bold text-white">Send</h1>
+          <div className="flex items-center gap-4">
+            <motion.button
+              whileHover={{ scale: 1.1 }}
+              whileTap={{ scale: 0.9 }}
+              onClick={onBack}
+              className="p-2 hover:bg-gray-800/50 rounded-lg transition-colors"
+            >
+              <ArrowLeft className="w-5 h-5 text-baifrost-teal" />
+            </motion.button>
+            <h1 className="text-2xl font-bold text-white">Send</h1>
+          </div>
+          
+          {/* Chain Selector */}
+          <div className="relative">
+            <motion.button
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+              onClick={() => setShowChainSelector(!showChainSelector)}
+              className="flex items-center gap-2 px-3 py-2 bg-gray-800/50 rounded-lg border border-baifrost-teal/20 hover:border-baifrost-teal/40 transition-colors"
+            >
+              <span className="text-sm text-white font-medium">
+                {selectedChain === 'ethereum' ? 'ETH' : selectedChain === 'bitcoin' ? 'BTC' : 'BDAG'}
+              </span>
+              <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform ${showChainSelector ? 'rotate-180' : ''}`} />
+            </motion.button>
+            
+            {showChainSelector && (
+              <motion.div
+                initial={{ opacity: 0, y: -10 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="absolute top-full mt-2 right-0 bg-gray-800 border border-baifrost-teal/20 rounded-lg shadow-xl z-10 min-w-[120px]"
+              >
+                {(['ethereum', 'bitcoin', 'blockdag'] as ChainType[]).map((chain) => (
+                  <button
+                    key={chain}
+                    onClick={() => {
+                      setSelectedChain(chain);
+                      setShowChainSelector(false);
+                      refreshBalance(chain);
+                    }}
+                    className={`w-full text-left px-4 py-2 text-sm transition-colors ${
+                      selectedChain === chain
+                        ? 'bg-baifrost-teal/20 text-baifrost-teal'
+                        : 'text-gray-300 hover:bg-gray-700'
+                    }`}
+                  >
+                    {chain === 'ethereum' ? 'Ethereum' : chain === 'bitcoin' ? 'Bitcoin' : 'BlockDAG'}
+                  </button>
+                ))}
+              </motion.div>
+            )}
+          </div>
         </motion.div>
 
         {/* Account Info */}
@@ -246,14 +300,14 @@ export const SendScreen: React.FC<SendScreenProps> = ({ onBack }) => {
               <div>
                 <p className="text-sm text-gray-400">Account 1</p>
                 <p className="text-baifrost-teal text-sm font-medium">
-                  {address ? `${address.slice(0, 6)}...${address.slice(-4)}` : 'No address'}
+                  {addresses[selectedChain] ? `${addresses[selectedChain]?.slice(0, 6)}...${addresses[selectedChain]?.slice(-4)}` : 'No address'}
                 </p>
               </div>
             </div>
             <div className="text-right">
               <p className="text-sm text-gray-400">Balance</p>
               <p className="text-white font-semibold">
-                {formatBalance(balance)} {selectedTokenData?.symbol || 'ETH'}
+                {formatBalance(balances[selectedChain])} {selectedTokenData?.symbol || (selectedChain === 'ethereum' ? 'ETH' : selectedChain === 'bitcoin' ? 'BTC' : 'BDAG')}
               </p>
             </div>
           </div>
@@ -593,7 +647,13 @@ export const SendScreen: React.FC<SendScreenProps> = ({ onBack }) => {
                 <p className="text-baifrost-teal text-sm font-medium">{successMessage}</p>
                 {sendMutation.data?.hash && (
                   <a
-                    href={`https://sepolia.etherscan.io/tx/${sendMutation.data.hash}`}
+                    href={
+                      selectedChain === 'ethereum'
+                        ? `https://sepolia.etherscan.io/tx/${sendMutation.data.hash}`
+                        : selectedChain === 'bitcoin'
+                        ? `https://blockstream.info/testnet/tx/${sendMutation.data.hash}`
+                        : `https://awakening.bdagscan.com/tx/${sendMutation.data.hash}`
+                    }
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-xs text-baifrost-teal/80 hover:text-baifrost-teal flex items-center gap-1 mt-1"

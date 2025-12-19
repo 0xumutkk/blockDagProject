@@ -14,12 +14,14 @@ export const TransactionList: React.FC<TransactionListProps> = ({
   chain = 'ethereum', 
   limit 
 }) => {
-  const { address } = useWdk();
-  const { data, isLoading, error, refetch, isRefetching } = useTransactionHistory(chain, address || '', !!address);
+  const { address, addresses, selectedChain } = useWdk();
+  const targetChain = chain || selectedChain;
+  const targetAddress = addresses[targetChain] || address;
+  const { data, isLoading, error, refetch, isRefetching } = useTransactionHistory(targetChain, targetAddress || '', !!targetAddress);
 
   // Debug logging
   React.useEffect(() => {
-    console.log('📜 [TransactionList] Render - address:', address, 'chain:', chain, 'isLoading:', isLoading, 'error:', error);
+    console.log('📜 [TransactionList] Render - address:', targetAddress, 'chain:', targetChain, 'isLoading:', isLoading, 'error:', error);
     if (data) {
       console.log('📜 [TransactionList] Full data object:', JSON.stringify(data, null, 2));
       console.log('📜 [TransactionList] Data type:', typeof data);
@@ -33,7 +35,7 @@ export const TransactionList: React.FC<TransactionListProps> = ({
     } else {
       console.log('📜 [TransactionList] No data received yet');
     }
-  }, [address, chain, isLoading, error, data]);
+  }, [targetAddress, targetChain, isLoading, error, data]);
 
   // Format transaction hash for display
   const formatHash = (hash: string) => `${hash.slice(0, 6)}...${hash.slice(-4)}`;
@@ -46,10 +48,22 @@ export const TransactionList: React.FC<TransactionListProps> = ({
 
   // Get explorer URL
   const getExplorerUrl = (hash: string) => {
-    if (chain === 'ethereum') {
+    if (targetChain === 'ethereum') {
       return `https://sepolia.etherscan.io/tx/${hash}`;
+    } else if (targetChain === 'bitcoin') {
+      return `https://blockstream.info/testnet/tx/${hash}`;
+    } else if (targetChain === 'blockdag') {
+      return `https://awakening.bdagscan.com/tx/${hash}`;
     }
     return '#';
+  };
+
+  // Get currency symbol
+  const getCurrencySymbol = () => {
+    if (targetChain === 'ethereum') return 'ETH';
+    if (targetChain === 'bitcoin') return 'BTC';
+    if (targetChain === 'blockdag') return 'BDAG';
+    return 'ETH';
   };
 
   if (isLoading) {
@@ -106,14 +120,14 @@ export const TransactionList: React.FC<TransactionListProps> = ({
             className="card-cyber p-4 flex items-center justify-between"
           >
             <div className="flex items-center gap-3">
-              {tx.to.toLowerCase() === address?.toLowerCase() ? (
+              {tx.to.toLowerCase() === targetAddress?.toLowerCase() ? (
                 <ArrowDownLeft className="w-5 h-5 text-baifrost-teal" />
               ) : (
                 <ArrowUpRight className="w-5 h-5 text-baifrost-orange" />
               )}
               <div>
                 <p className="text-white font-medium">
-                  {tx.to.toLowerCase() === address?.toLowerCase() ? 'Received' : 'Sent'}
+                  {tx.to.toLowerCase() === targetAddress?.toLowerCase() ? 'Received' : 'Sent'}
                 </p>
                 <p className="text-sm text-gray-400">{formatHash(tx.hash)}</p>
                 <p className="text-xs text-gray-500">{formatTime(tx.timestamp)}</p>
@@ -122,7 +136,7 @@ export const TransactionList: React.FC<TransactionListProps> = ({
             <div className="flex items-center gap-2">
               <div className="text-right">
                 <p className="text-white font-semibold">
-                  {tx.value} {chain === 'ethereum' ? 'ETH' : 'BTC'}
+                  {tx.value} {getCurrencySymbol()}
                 </p>
                 {tx.status === 'pending' && (
                   <div className="flex items-center gap-1 text-xs text-yellow-400">

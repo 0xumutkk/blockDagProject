@@ -1,10 +1,23 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { walletAPI } from '../services/api';
 
+type ChainType = 'ethereum' | 'bitcoin' | 'blockdag';
+
 interface WdkContextType {
   isReady: boolean;
   address: string | null;
   balance: string | null;
+  selectedChain: ChainType;
+  addresses: {
+    ethereum: string | null;
+    bitcoin: string | null;
+    blockdag: string | null;
+  };
+  balances: {
+    ethereum: string | null;
+    bitcoin: string | null;
+    blockdag: string | null;
+  };
   isLoading: boolean;
   error: string | null;
   seedPhrase: string | null;
@@ -12,7 +25,9 @@ interface WdkContextType {
   restoreWallet: (seedPhrase: string) => Promise<void>;
   restoreWalletFromStorage: (pin: string) => Promise<void>;
   clearError: () => void;
-  refreshBalance: () => Promise<void>;
+  refreshBalance: (chain?: ChainType) => Promise<void>;
+  setSelectedChain: (chain: ChainType) => void;
+  getAddress: (chain: ChainType) => string | null;
 }
 
 // Create context with undefined as default, but we'll ensure it's always provided
@@ -20,31 +35,59 @@ const WdkContext = createContext<WdkContextType | null>(null);
 
 export const WdkProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [isReady, setIsReady] = useState(false);
-  const [address, setAddress] = useState<string | null>(null);
-  const [balance, setBalance] = useState<string | null>(null);
+  const [selectedChain, setSelectedChain] = useState<ChainType>('ethereum');
+  const [addresses, setAddresses] = useState<{
+    ethereum: string | null;
+    bitcoin: string | null;
+    blockdag: string | null;
+  }>({
+    ethereum: null,
+    bitcoin: null,
+    blockdag: null,
+  });
+  const [balances, setBalances] = useState<{
+    ethereum: string | null;
+    bitcoin: string | null;
+    blockdag: string | null;
+  }>({
+    ethereum: null,
+    bitcoin: null,
+    blockdag: null,
+  });
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [seedPhrase, setSeedPhrase] = useState<string | null>(null);
 
+  // Computed values for backward compatibility
+  const address = addresses[selectedChain];
+  const balance = balances[selectedChain];
+
   const clearError = () => setError(null);
 
-  const refreshBalance = async () => {
-    if (!isReady || !address) {
-      console.log('⏸️  Skipping balance refresh - wallet not ready or no address');
+  const getAddress = (chain: ChainType): string | null => {
+    return addresses[chain];
+  };
+
+  const refreshBalance = async (chain?: ChainType) => {
+    const targetChain = chain || selectedChain;
+    if (!isReady || !addresses[targetChain]) {
+      console.log(`⏸️  Skipping balance refresh for ${targetChain} - wallet not ready or no address`);
       return;
     }
     
     try {
-      console.log('🔄 [refreshBalance] Fetching balance for address:', address);
-      const balanceResult = await walletAPI.getBalance('ethereum');
-      console.log('✅ [refreshBalance] Balance fetched:', balanceResult.balance, 'ETH');
-      setBalance(balanceResult.balance);
+      console.log(`🔄 [refreshBalance] Fetching balance for ${targetChain}:`, addresses[targetChain]);
+      const balanceResult = await walletAPI.getBalance(targetChain);
+      console.log(`✅ [refreshBalance] Balance fetched for ${targetChain}:`, balanceResult.balance);
+      setBalances(prev => ({
+        ...prev,
+        [targetChain]: balanceResult.balance
+      }));
     } catch (err) {
-      // Log errors for debugging
       const errorMsg = err instanceof Error ? err.message : String(err);
-      console.error('❌ [refreshBalance] Failed to refresh balance:', errorMsg);
+      console.error(`❌ [refreshBalance] Failed to refresh balance for ${targetChain}:`, errorMsg);
       if (!errorMsg.includes('not initialized')) {
-        console.warn('Failed to refresh balance:', errorMsg);
+        console.warn(`Failed to refresh balance for ${targetChain}:`, errorMsg);
       }
     }
   };
@@ -63,8 +106,12 @@ export const WdkProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         throw new Error('Failed to initialize wallet');
       }
 
-      // Set Ethereum address
-      setAddress(initResult.accounts.ethereum.address);
+      // Set all addresses
+      setAddresses({
+        ethereum: initResult.accounts.ethereum.address,
+        bitcoin: initResult.accounts.bitcoin.address,
+        blockdag: initResult.accounts.blockdag.address,
+      });
       
       // Store seed phrase (will be encrypted with PIN later)
       if (initResult.seedPhrase) {
@@ -76,16 +123,27 @@ export const WdkProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       setIsReady(true);
       console.log('✅ Wallet generated successfully');
       
-      // Fetch balance after a short delay to ensure backend session is ready
-      // This prevents race conditions with session cookie establishment
+      // Fetch balances after a short delay to ensure backend session is ready
       setTimeout(async () => {
         try {
-          const balanceResult = await walletAPI.getBalance('ethereum');
-          setBalance(balanceResult.balance);
+          const [ethBalance, btcBalance, bdagBalance] = await Promise.allSettled([
+            walletAPI.getBalance('ethereum'),
+            walletAPI.getBalance('bitcoin'),
+            walletAPI.getBalance('blockdag'),
+          ]);
+          
+          setBalances({
+            ethereum: ethBalance.status === 'fulfilled' ? ethBalance.value.balance : '0',
+            bitcoin: btcBalance.status === 'fulfilled' ? btcBalance.value.balance : '0',
+            blockdag: bdagBalance.status === 'fulfilled' ? bdagBalance.value.balance : '0',
+          });
         } catch (balanceErr) {
-          // Silently set to 0 if balance fetch fails
-          console.warn('Could not fetch initial balance:', balanceErr);
-          setBalance('0');
+          console.warn('Could not fetch initial balances:', balanceErr);
+          setBalances({
+            ethereum: '0',
+            bitcoin: '0',
+            blockdag: '0',
+          });
         }
       }, 200);
       
@@ -118,36 +176,44 @@ export const WdkProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         throw new Error('Failed to restore wallet');
       }
 
-      console.log('🔄 [restoreWallet] Wallet initialized, setting address:', initResult.accounts.ethereum.address);
+      console.log('🔄 [restoreWallet] Wallet initialized');
 
-      // Set all state values together to ensure consistency
-      const newAddress = initResult.accounts.ethereum.address;
-      
-      // Use React's batch update - set all states together
-      setAddress(newAddress);
+      // Set all addresses
+      setAddresses({
+        ethereum: initResult.accounts.ethereum.address,
+        bitcoin: initResult.accounts.bitcoin.address,
+        blockdag: initResult.accounts.blockdag.address,
+      });
       setSeedPhrase(seedPhraseInput);
       setIsReady(true);
       setIsLoading(false);
       
-      console.log('✅ [restoreWallet] State updated - isReady: TRUE, address:', newAddress);
+      console.log('✅ [restoreWallet] State updated - isReady: TRUE');
       console.log('✅ [restoreWallet] Wallet restored successfully');
       
-      // Verify state was set (will show in next render)
-      setTimeout(() => {
-        console.log('✅ [restoreWallet] State verification - should trigger re-render');
-      }, 0);
-      
-      // Fetch balance after a short delay to ensure backend session is ready
+      // Fetch balances after a short delay to ensure backend session is ready
       setTimeout(async () => {
         try {
-          console.log('🔄 [restoreWallet] Fetching balance...');
-          const balanceResult = await walletAPI.getBalance('ethereum');
-          setBalance(balanceResult.balance);
-          console.log('✅ [restoreWallet] Balance fetched:', balanceResult.balance);
+          console.log('🔄 [restoreWallet] Fetching balances...');
+          const [ethBalance, btcBalance, bdagBalance] = await Promise.allSettled([
+            walletAPI.getBalance('ethereum'),
+            walletAPI.getBalance('bitcoin'),
+            walletAPI.getBalance('blockdag'),
+          ]);
+          
+          setBalances({
+            ethereum: ethBalance.status === 'fulfilled' ? ethBalance.value.balance : '0',
+            bitcoin: btcBalance.status === 'fulfilled' ? btcBalance.value.balance : '0',
+            blockdag: bdagBalance.status === 'fulfilled' ? bdagBalance.value.balance : '0',
+          });
+          console.log('✅ [restoreWallet] Balances fetched');
         } catch (balanceErr) {
-          // Silently set to 0 if balance fetch fails
-          console.warn('⚠️ [restoreWallet] Could not fetch initial balance:', balanceErr);
-          setBalance('0');
+          console.warn('⚠️ [restoreWallet] Could not fetch initial balances:', balanceErr);
+          setBalances({
+            ethereum: '0',
+            bitcoin: '0',
+            blockdag: '0',
+          });
         }
       }, 200);
       
@@ -247,34 +313,33 @@ export const WdkProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     autoRestore();
   }, []); // Empty dependency array - only run once on mount
 
-  // Refresh balance periodically when wallet is ready
+  // Refresh balances periodically when wallet is ready
   useEffect(() => {
-    // Only start balance refresh if wallet is fully ready AND not loading
-    if (!isReady || !address || isLoading) {
-      console.log('⏸️  [useEffect] Skipping balance refresh - isReady:', isReady, 'address:', address, 'isLoading:', isLoading);
+    if (!isReady || isLoading) {
       return;
     }
 
     console.log('✅ [useEffect] Wallet is ready, setting up balance refresh...');
 
-    // Wait longer to ensure backend wallet is fully initialized
-    // The balance is already fetched in generateWallet/restoreWallet with a delay
     const initialDelay = setTimeout(() => {
       console.log('🔄 [useEffect] Initial balance refresh triggered');
-      refreshBalance();
-    }, 3000); // Increased delay to ensure backend wallet is initialized
+      refreshBalance('ethereum');
+      refreshBalance('bitcoin');
+      refreshBalance('blockdag');
+    }, 3000);
 
-    // Refresh every 10 seconds (more frequent for better UX)
     const interval = setInterval(() => {
       console.log('🔄 [useEffect] Periodic balance refresh triggered');
-      refreshBalance();
+      refreshBalance('ethereum');
+      refreshBalance('bitcoin');
+      refreshBalance('blockdag');
     }, 10000);
 
     return () => {
       clearTimeout(initialDelay);
       clearInterval(interval);
     };
-  }, [isReady, address, isLoading]);
+  }, [isReady, isLoading]);
 
   return (
     <WdkContext.Provider
@@ -282,6 +347,9 @@ export const WdkProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         isReady,
         address,
         balance,
+        selectedChain,
+        addresses,
+        balances,
         isLoading,
         error,
         seedPhrase,
@@ -290,6 +358,8 @@ export const WdkProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         restoreWalletFromStorage,
         clearError,
         refreshBalance,
+        setSelectedChain,
+        getAddress,
       }}
     >
       {children}
